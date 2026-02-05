@@ -1,8 +1,7 @@
 {
-  description = "Shadowfax system configuration";
+  description = "Darwin system configuration";
 
   inputs = {
-    # nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     nixpkgs.url = "github:NixOS/nixpkgs/master";
 
     home-manager = {
@@ -31,10 +30,6 @@
     mac-app-util = {
       url = "github:hraban/mac-app-util";
     };
-    lume = {
-      url = "github:trycua/lume";
-      flake = false;
-    };
     nix-vscode-extensions.url = "github:nix-community/nix-vscode-extensions";
   };
 
@@ -54,6 +49,7 @@
     }:
     let
       user = "jklapacz";
+
       configuration =
         { pkgs, ... }:
         {
@@ -67,12 +63,13 @@
           system.primaryUser = "jklapacz";
 
           environment.etc."nix/nix.custom.conf".text = pkgs.lib.mkForce ''
-            # Add nix settings to seperate conf file
+            # Add nix settings to separate conf file
             # since we use Determinate Nix on our systems.
             trusted-users = root ${user}
             extra-substituters = https://devenv.cachix.org https://nixpkgs-python.cachix.org
             extra-trusted-public-keys = nixpkgs-python.cachix.org-1:hxjI7pFxTyuTHn2NkvWCrAUcNZLNS3ZAvfYNuYifcEU= devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw=
           '';
+
           nixpkgs.overlays = [
             nix-vscode-extensions.overlays.default
             (final: prev: {
@@ -86,8 +83,6 @@
 
           system.configurationRevision = self.rev or self.dirtyRev or null;
           system.stateVersion = 4;
-
-          # Replace with x86_64-darwin if on Intel Mac
           nixpkgs.hostPlatform = "aarch64-darwin";
 
           users.users.${user} = {
@@ -100,16 +95,10 @@
           security.sudo.extraConfig = ''
             ${user} ALL = (ALL) NOPASSWD: ALL
           '';
-
         };
 
-      baseHomeConfig =
-        {
-          pkgs,
-          lib,
-          hostname,
-          ...
-        }:
+      homeConfig =
+        { pkgs, ... }:
         {
           imports = [
             ./modules/cursor
@@ -135,76 +124,47 @@
             };
 
           home.stateVersion = "23.05";
-          # Let home-manager install and manage itself.
           programs.home-manager.enable = true;
         };
-      mkHomeConfig = hostname: { pkgs, lib, ... }: baseHomeConfig { inherit pkgs lib hostname; };
+
+      mkDarwinConfig =
+        hostname:
+        darwin.lib.darwinSystem {
+          modules = [
+            configuration
+            mac-app-util.darwinModules.default
+            home-manager.darwinModules.home-manager
+            nix-homebrew.darwinModules.nix-homebrew
+            {
+              networking.hostName = hostname;
+              nix.enable = false;
+              home-manager = {
+                useGlobalPkgs = true;
+                useUserPackages = true;
+                verbose = true;
+                users.${user} = homeConfig;
+                sharedModules = [
+                  mac-app-util.homeManagerModules.default
+                ];
+              };
+              nix-homebrew = {
+                inherit user;
+                enable = true;
+                taps = {
+                  "homebrew/homebrew-core" = homebrew-core;
+                  "homebrew/homebrew-cask" = homebrew-cask;
+                  "homebrew/homebrew-bundle" = homebrew-bundle;
+                };
+                mutableTaps = true;
+                autoMigrate = false;
+              };
+            }
+            ./hosts/darwin
+          ];
+        };
     in
     {
-      darwinConfigurations."Shadowfax" = darwin.lib.darwinSystem {
-        modules = [
-          configuration
-          mac-app-util.darwinModules.default
-          home-manager.darwinModules.home-manager
-          nix-homebrew.darwinModules.nix-homebrew
-          {
-            nix = {
-              enable = false;
-            };
-            home-manager.useGlobalPkgs = true;
-            home-manager.useUserPackages = true;
-            home-manager.verbose = true;
-            home-manager.users.${user} = mkHomeConfig "Shadowfax";
-            home-manager.sharedModules = [
-              mac-app-util.homeManagerModules.default
-            ];
-            nix-homebrew = {
-              inherit user;
-              enable = true;
-              taps = {
-                "homebrew/homebrew-core" = homebrew-core;
-                "homebrew/homebrew-cask" = homebrew-cask;
-                "homebrew/homebrew-bundle" = homebrew-bundle;
-              };
-              mutableTaps = true;
-              autoMigrate = false;
-            };
-          }
-          ./hosts/darwin
-        ];
-      };
-
-      darwinConfigurations."Anduril" = darwin.lib.darwinSystem {
-        modules = [
-          configuration
-          mac-app-util.darwinModules.default
-          home-manager.darwinModules.home-manager
-          nix-homebrew.darwinModules.nix-homebrew
-          {
-            nix = {
-              enable = false;
-            };
-            home-manager.useGlobalPkgs = true;
-            home-manager.useUserPackages = true;
-            home-manager.verbose = true;
-            home-manager.users.${user} = mkHomeConfig "Anduril";
-            home-manager.sharedModules = [
-              mac-app-util.homeManagerModules.default
-            ];
-            nix-homebrew = {
-              inherit user;
-              enable = true;
-              taps = {
-                "homebrew/homebrew-core" = homebrew-core;
-                "homebrew/homebrew-cask" = homebrew-cask;
-                "homebrew/homebrew-bundle" = homebrew-bundle;
-              };
-              mutableTaps = true;
-              autoMigrate = false;
-            };
-          }
-          ./hosts/darwin
-        ];
-      };
+      darwinConfigurations."Shadowfax" = mkDarwinConfig "Shadowfax";
+      darwinConfigurations."Anduril" = mkDarwinConfig "Anduril";
     };
 }

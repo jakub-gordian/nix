@@ -1,10 +1,4 @@
-{
-  config,
-  pkgs,
-  lib,
-  home-manager,
-  ...
-}:
+{ pkgs, ... }:
 let
   user = "jklapacz";
 in
@@ -36,11 +30,6 @@ in
       "com.cursor.app" = {
         ApplePressAndHoldEnabled = false;
       };
-      # "com.apple.Safari" = {
-      #   IncludeDevelopMenu = true;
-      #   WebKitDeveloperExtrasEnabledPreferenceKey = true;
-      #   "com.apple.Safari.ContentPageGroupIdentifier.WebKit2DeveloperExtrasEnabled" = true;
-      # };
     };
 
     NSGlobalDomain = {
